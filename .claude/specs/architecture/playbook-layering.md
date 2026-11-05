@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-10-03
-semver: 0.5.0
+last_updated: 2026-11-04
+semver: 0.6.0
 author: Nicholas Bergantz
 document_type: specification
 scope: project
@@ -151,11 +151,17 @@ Playbooks declare intent and nothing more.
   operating system or architecture in a playbook is a defect. That task belongs
   in a role.
 - A playbook SHALL NOT contain the tasks that a role must own.
-- Playbooks SHALL be directly in `playbooks/` (no category subdirectories), with
-  lowercase names and `_` word separators. The collection needs this: only
-  playbooks directly in the collection's top-level `playbooks/` have a downstream
-  address by the fully-qualified collection name (`bergantz_galaxy.home.<name>`,
-  for example `bergantz_galaxy.home.echo`).
+- A collection-addressable playbook SHALL be directly in `playbooks/` (no category
+  subdirectories), with a lowercase name and `_` word separators. The collection
+  needs this: only playbooks directly in the collection's top-level `playbooks/`
+  have a downstream address by the fully-qualified collection name
+  (`bergantz_galaxy.home.<name>`, for example `bergantz_galaxy.home.echo`). A name
+  with a dash or an uppercase letter has no such address.
+- The SSH provisioning playbooks are the one class that does not take a collection
+  address. They use a `provision-<descriptor>` name (`provision-full.yml`,
+  `provision-installSSHKey.yml`, `provision-validate-and-secureSSH.yml`) and run by
+  direct path (`ansible-playbook playbooks/<name>.yml`). They stay small Layer 3
+  playbooks and obey every other rule in this section.
 - A playbook SHALL NOT use `vars_files` with a project-relative path
   (for example `../../vars/defaults.yml`): that path is not correct after you
   install the collection downstream. The shared values come from the role's
@@ -169,10 +175,13 @@ This repository ships as the Ansible collection `bergantz_galaxy.home`
 
 - `roles/` and `playbooks/` at the repository root are the collection's roles and
   playbooks. Downstream references point to them as `bergantz_galaxy.home.<role>`
-  and `bergantz_galaxy.home.<playbook>`.
-- Collection and playbook identifiers are lowercase alphanumeric and `_`, and
-  they start with a letter. They have no dashes. (This is why the collection name
-  is `home`, not the git repository name `my-galaxy-playbooks`.)
+  and `bergantz_galaxy.home.<playbook>`, for each role and each
+  collection-addressable playbook.
+- The collection identifier and each collection-addressable playbook identifier
+  are lowercase alphanumeric and `_`, and they start with a letter. They have no
+  dashes. (This is why the collection name is `home`, not the git repository name
+  `my-galaxy-playbooks`.) The SSH provisioning playbooks are not
+  collection-addressable; Layer 3 gives their naming.
 - `ansible-galaxy collection build` SHALL complete with no error; it is the
   packaging gate.
 
