@@ -6,8 +6,9 @@ galaxy_info:
     Host provisioning gates, dispatched in sshProvisioningOperations order:
     connect
     (prove the host accepts the command-line username/password), install_key
-    (generate an ed25519 keypair, push the public key to authorized_keys, move
-    the keypair into the control node's ~/.ssh), validate (prove the installed
+    (generate an ed25519 keypair, push the public key to authorized_keys,
+    move the keypair into the control node's ~/.ssh, enforce post-quantum SSH
+    key exchange), validate (prove the installed
     key authenticates over a publickey-only connection), and disable_password
     (revalidate the key, then disable SSH password authentication safely).
   license: MIT

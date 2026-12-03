@@ -105,3 +105,28 @@ def test_all_defaulted_variables_are_in_the_companion_schema():
     )
 
     assert set(defaults) <= set(schema["properties"])
+
+
+def test_generated_key_stays_ed25519_because_1password_lacks_hybrid_keys():
+    """Authentication keys stay ed25519; only key exchange is post-quantum."""
+    tasks = (ROLE / "tasks" / "install_key.yml").read_text()
+
+    assert "      - ed25519\n" in tasks
+    assert "      - mldsa44-ed25519\n" not in tasks
+
+
+def test_install_key_enforces_post_quantum_key_exchange_with_rollback():
+    """sshd accepts only post-quantum key exchange, validated and rolled back on failure."""
+    tasks = (ROLE / "tasks" / "install_key.yml").read_text()
+    handlers = (ROLE / "handlers" / "main.yml").read_text()
+
+    assert "/etc/ssh/sshd_config.d/00-post-quantum-kex.conf" in tasks
+    assert (
+        "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com"
+        in tasks
+    )
+    assert "notify: Reload sshd" in tasks
+    assert "/usr/sbin/sshd" in tasks and "- -t" in tasks
+    assert "rescue:" in tasks
+    assert "state: absent" in tasks
+    assert "name: Reload sshd" in handlers

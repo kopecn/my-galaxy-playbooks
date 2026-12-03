@@ -1,9 +1,11 @@
 ---
 # Gate 2 (install key): reuse an existing local key by default, or generate an
 # ed25519 keypair in a temp dir when no key exists (or sshKeyOverwrite is true).
-# Push the selected public key to the host's authorized_keys. The ordered
-# operation dispatcher requires the connect gate to pass first. (Storing the key
-# in 1Password is not yet wired in.)
+# Push the selected public key to the host's authorized_keys, then enforce
+# post-quantum key exchange in sshd. Authentication stays ed25519 because
+# 1Password does not support mldsa44-ed25519. The ordered operation dispatcher
+# requires the connect gate to pass first. Requires OpenSSH 10 or later on the
+# control node and the host. (Storing the key in 1Password is not yet wired in.)
 
 - name: Require a validated provisioning connection before installing the key
   ansible.builtin.assert:
@@ -119,3 +121,38 @@
   vars:
     ansible_become: false
   when: (sshKeyOverwrite | bool) or not sshExistingKey.stat.exists
+
+- name: Enforce post-quantum SSH key exchange
+  block:
+    - name: Install the post-quantum key exchange policy
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-post-quantum-kex.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Organizational post-quantum SSH policy
+          KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
+      become: true
+      notify: Reload sshd
+
+    - name: Validate the SSH daemon configuration
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -t
+      become: true
+      changed_when: false
+
+  rescue:
+    - name: Remove the post-quantum key exchange policy
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-post-quantum-kex.conf
+        state: absent
+      become: true
+
+    - name: Report the post-quantum key exchange failure
+      ansible.builtin.fail:
+        msg: >-
+          The SSH daemon rejected the post-quantum key exchange policy. The
+          policy file was removed. Verify that the host runs OpenSSH 10 or later.

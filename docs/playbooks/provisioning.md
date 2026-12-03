@@ -14,6 +14,12 @@ compose the ordered `sshProvisioningOperations` interface:
 
 The role does not store the generated key in a secret service.
 
+`install_key` generates an `ed25519` keypair (1Password does not support `mldsa44-ed25519`) and writes
+`/etc/ssh/sshd_config.d/00-post-quantum-kex.conf` on the host to restrict key
+exchange to `mlkem768x25519-sha256` and `sntrup761x25519-sha512@openssh.com`.
+The control node and the host must run OpenSSH 10 or later. An existing local key
+with the same `sshFileName` is reused unless `sshKeyOverwrite` is true.
+
 ### Supported Hosts
 
 The connection and key gates use platform-independent Ansible modules. The
@@ -59,7 +65,8 @@ flowchart TD
     Connect -->|rejected| AuthFail[Fail clearly; redact password]
     Connect -->|accepted| Key[Gate 2: reuse or generate local keypair]
     Key --> Push[Install public key in authorized_keys]
-    Push --> Validate[Gate 3: force a publickey-only connection]
+    Push --> KEX[Enforce post-quantum key exchange; validate sshd, remove policy on failure]
+    KEX --> Validate[Gate 3: force a publickey-only connection]
     Validate -->|failed| Safe[Stop with password access unchanged]
     Validate -->|passed| Backup[Back up sshd_config]
     Backup --> Lock[Disable password and interactive authentication]
